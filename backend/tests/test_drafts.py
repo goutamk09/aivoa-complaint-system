@@ -1,10 +1,42 @@
+import pytest
 from httpx import AsyncClient
+
+from app.core.exceptions import ExternalServiceError
 
 
 async def _create_draft(client: AsyncClient) -> str:
     response = await client.post("/drafts")
     assert response.status_code == 201
     return response.json()["id"]
+
+
+@pytest.fixture(autouse=True)
+def _mock_langgraph(monkeypatch: pytest.MonkeyPatch):
+    """Tests must never make real Groq API calls (slow, costs money, flaky offline) —
+    patch the graph entry point at the one place DraftService calls it. Real end-to-end
+    verification against the live Groq API is done manually (see
+    docs/phase-4-langgraph-log-complaint-tool.md), not in the automated suite.
+    """
+
+    async def fake_run_log_complaint_graph(message: str, existing_fields: dict) -> dict:
+        fields = dict(existing_fields)
+        if "discolored" in message.lower() or "discoloration" in message.lower():
+            fields["product_name"] = fields.get("product_name") or "Amoxicillin Capsules 500mg"
+            fields["description"] = "Discolored capsules reported."
+        return {
+            "fields": fields,
+            "risk": {
+                "severity": "major",
+                "priority": 2,
+                "next_action": "Route to QA investigation",
+                "reasoning": "Discoloration indicates a possible quality defect.",
+            },
+        }
+
+    monkeypatch.setattr(
+        "app.drafts.service.run_log_complaint_graph", fake_run_log_complaint_graph
+    )
+    return fake_run_log_complaint_graph
 
 
 async def test_create_draft_starts_empty(client: AsyncClient) -> None:
@@ -24,11 +56,65 @@ async def test_send_message_appends_to_chat_history(client: AsyncClient) -> None
     )
 
     assert response.status_code == 200
-    history = response.json()["chat_history"]
+    body = response.json()
+    history = body["chat_history"]
     assert len(history) == 2
     assert history[0]["role"] == "user"
     assert history[0]["content"] == "Apollo Pharmacy reported discolored capsules"
     assert history[1]["role"] == "assistant"
+
+
+async def test_send_message_extracts_fields_and_risk_assessment(client: AsyncClient) -> None:
+    draft_id = await _create_draft(client)
+
+    response = await client.post(
+        f"/drafts/{draft_id}/messages",
+        json={"content": "Apollo Pharmacy reported discolored capsules"},
+    )
+
+    body = response.json()
+    assert body["product_name"] == "Amoxicillin Capsules 500mg"
+    assert body["description"] == "Discolored capsules reported."
+    assert body["severity"] == "major"
+    assert body["priority"] == 2
+    assert body["ai_suggested_next_action"] == "Route to QA investigation"
+    assert "Discoloration" in body["ai_reasoning"]
+
+
+async def test_send_message_preserves_existing_fields_not_mentioned(
+    client: AsyncClient,
+) -> None:
+    """Mirrors the demo's 'Edit Complaint' scenario: a follow-up message should only
+    change what it's actually about, leaving previously-set fields alone."""
+    draft_id = await _create_draft(client)
+    await client.patch(f"/drafts/{draft_id}", json={"customer_name": "Apollo Pharmacy"})
+
+    response = await client.post(
+        f"/drafts/{draft_id}/messages",
+        json={"content": "Apollo Pharmacy reported discolored capsules"},
+    )
+
+    body = response.json()
+    assert body["customer_name"] == "Apollo Pharmacy"  # untouched by this message
+    assert body["product_name"] == "Amoxicillin Capsules 500mg"  # newly extracted
+
+
+async def test_send_message_degrades_gracefully_on_ai_failure(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def failing_graph(message: str, existing_fields: dict) -> dict:
+        raise ExternalServiceError("simulated Groq outage")
+
+    monkeypatch.setattr("app.drafts.service.run_log_complaint_graph", failing_graph)
+    draft_id = await _create_draft(client)
+
+    response = await client.post(
+        f"/drafts/{draft_id}/messages", json={"content": "Something went wrong"}
+    )
+
+    assert response.status_code == 200  # degrades gracefully, doesn't 502 the whole request
+    history = response.json()["chat_history"]
+    assert "couldn't reach the AI service" in history[-1]["content"]
 
 
 async def test_update_fields_partial(client: AsyncClient) -> None:

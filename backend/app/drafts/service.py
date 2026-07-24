@@ -1,23 +1,50 @@
+import logging
 import uuid
 from datetime import UTC, datetime
 
+from app.ai.log_complaint_graph import EXTRACTABLE_FIELDS, run_log_complaint_graph
 from app.complaints.models import Complaint, ComplaintSeverity
 from app.complaints.repository import ComplaintRepository
-from app.core.exceptions import NotFoundError, ValidationFailedError
+from app.core.exceptions import ExternalServiceError, NotFoundError, ValidationFailedError
 from app.drafts.models import DraftSession
 from app.drafts.repository import DraftRepository
 
 REQUIRED_FIELDS_TO_SAVE = ("product_name", "batch_number", "customer_name", "description")
 
+logger = logging.getLogger("app.drafts")
+
+FIELD_LABELS = {
+    "product_name": "Product",
+    "batch_number": "Batch number",
+    "strength": "Strength",
+    "customer_name": "Customer",
+    "description": "Description",
+    "affected_quantity": "Affected quantity",
+}
+
+
+def _build_assistant_reply(changed_fields: dict, risk: dict) -> str:
+    if not changed_fields:
+        return (
+            "I couldn't find any complaint details in that message — could you include "
+            "the product, batch number, customer, and what went wrong?"
+        )
+
+    field_lines = "; ".join(f"{FIELD_LABELS[k]}: {v}" for k, v in changed_fields.items())
+    parts = [f"Got it — updated {field_lines}."]
+
+    if risk.get("severity"):
+        parts.append(
+            f"Risk assessment: {risk['severity'].capitalize()} severity, priority "
+            f"{risk.get('priority', '—')}. Suggested next action: "
+            f"{risk.get('next_action', '—')}. ({risk.get('reasoning', '')})"
+        )
+    return " ".join(parts)
+
 
 class DraftService:
-    """Owns the draft-session lifecycle: create -> chat (Phase 4 fills this in with real
-    AI extraction) -> save (commit into the real `complaints` table).
-
-    Phase 3 intentionally ships `send_message` as a stub — it logs the user's message and
-    replies with a placeholder, proving the chat round-trip end to end. Phase 4 replaces
-    only the *inside* of `send_message`, not its signature or the API contract, so the
-    frontend chat panel built now doesn't change when real AI lands.
+    """Owns the draft-session lifecycle: create -> chat (LangGraph + Groq extraction and
+    risk assessment, from Phase 4 on) -> save (commit into the real `complaints` table).
     """
 
     def __init__(self, draft_repository: DraftRepository, complaint_repository: ComplaintRepository) -> None:
@@ -44,19 +71,50 @@ class DraftService:
 
     async def send_message(self, draft_id: uuid.UUID, content: str) -> DraftSession:
         draft = await self.get_draft(draft_id)
-
         now = datetime.now(UTC).isoformat()
+
+        existing_fields = {field: getattr(draft, field) for field in EXTRACTABLE_FIELDS}
+
+        try:
+            result = await run_log_complaint_graph(content, existing_fields)
+        except ExternalServiceError as exc:
+            logger.warning("LangGraph/Groq call failed for draft %s: %s", draft_id, exc)
+            draft.chat_history = [
+                *draft.chat_history,
+                {"role": "user", "content": content, "at": now},
+                {
+                    "role": "assistant",
+                    "content": (
+                        "Sorry — I couldn't reach the AI service just now. You can retry, "
+                        "or fill in the fields on the left manually for now."
+                    ),
+                    "at": now,
+                },
+            ]
+            return await self._drafts.save_changes(draft)
+
+        changed_fields = {
+            field: value
+            for field, value in result["fields"].items()
+            if value and value != existing_fields.get(field)
+        }
+        for field, value in changed_fields.items():
+            setattr(draft, field, value)
+
+        risk = result["risk"]
+        try:
+            draft.severity = ComplaintSeverity(risk["severity"])
+        except (KeyError, ValueError):
+            draft.severity = draft.severity or ComplaintSeverity.MINOR
+        draft.priority = risk.get("priority") or draft.priority
+        draft.ai_suggested_next_action = risk.get("next_action") or draft.ai_suggested_next_action
+        draft.ai_reasoning = risk.get("reasoning") or draft.ai_reasoning
+
+        assistant_reply = _build_assistant_reply(changed_fields, risk)
         draft.chat_history = [
             *draft.chat_history,
             {"role": "user", "content": content, "at": now},
-            {
-                "role": "assistant",
-                "content": (
-                    "Got it — noted. Real AI extraction lands in Phase 4; for now, "
-                    "please fill in the form fields on the left manually."
-                ),
-                "at": now,
-            },
+            {"role": "assistant", "content": assistant_reply, "at": now},
         ]
         return await self._drafts.save_changes(draft)
 

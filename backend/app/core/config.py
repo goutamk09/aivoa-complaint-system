@@ -13,7 +13,10 @@ class Settings(BaseSettings):
     database_url: str
 
     groq_api_key: str = ""
-    groq_model: str = "gemma2-9b-it"
+    # Default matches .env — see .env.example's comment: gemma2-9b-it (the assignment's
+    # named model) has been decommissioned by Groq; llama-3.3-70b-versatile is the
+    # assignment's own listed alternative.
+    groq_model: str = "llama-3.3-70b-versatile"
 
     cors_origins: str = "http://localhost:5173"
 

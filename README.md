@@ -20,7 +20,7 @@ This project is being built **phase by phase**, each one a working, demoable inc
 | 1 | Backend foundation — FastAPI + Postgres + Complaint CRUD | ✅ |
 | 2 | Frontend foundation — React + Redux, complaint list/create | ✅ |
 | 3 | Draft sessions + AI Co-Pilot chat panel UI | ✅ |
-| 4 | LangGraph: Log Complaint tool (NL → form + risk assessment) | ⏳ |
+| 4 | LangGraph: Log Complaint tool (NL → form + risk assessment) | ✅ |
 | 5 | LangGraph: Edit Complaint tool (NL partial updates) | ⏳ |
 | 6 | Document extraction tool (PDF/email upload) | ⏳ |
 | 7 | Modify extracted data tool + status workflow | ⏳ |
@@ -32,7 +32,9 @@ This project is being built **phase by phase**, each one a working, demoable inc
 
 - **Frontend:** React + Redux Toolkit, Vite, Google Inter font
 - **Backend:** Python 3, FastAPI, async SQLAlchemy, Alembic
-- **AI:** LangGraph, Groq (`gemma2-9b-it`, optionally `llama-3.3-70b-versatile`)
+- **AI:** LangGraph, Groq (`llama-3.3-70b-versatile` — the assignment's mandated
+  `gemma2-9b-it` has since been decommissioned by Groq; see
+  [docs/phase-4-langgraph-log-complaint-tool.md](docs/phase-4-langgraph-log-complaint-tool.md))
 - **Database:** PostgreSQL
 - **Infra:** Docker Compose (added in Phase 9)
 
