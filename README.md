@@ -21,7 +21,7 @@ This project is being built **phase by phase**, each one a working, demoable inc
 | 2 | Frontend foundation — React + Redux, complaint list/create | ✅ |
 | 3 | Draft sessions + AI Co-Pilot chat panel UI | ✅ |
 | 4 | LangGraph: Log Complaint tool (NL → form + risk assessment) | ✅ |
-| 5 | LangGraph: Edit Complaint tool (NL partial updates) | ⏳ |
+| 5 | LangGraph: Edit Complaint tool (NL partial updates) | ✅ |
 | 6 | Document extraction tool (PDF/email upload) | ⏳ |
 | 7 | Modify extracted data tool + status workflow | ⏳ |
 | 8 | Bonus AI features (Duplicate detection, Completeness checker) | ⏳ |

@@ -30,7 +30,9 @@ async def extract_fields_node(state: LogComplaintState) -> LogComplaintState:
     same graph usable for both "Log Complaint" (empty draft) and "Edit Complaint"
     (correcting one field of an existing draft) without any branching logic.
     """
-    raw = await complete_json(prompts.EXTRACTION_SYSTEM_PROMPT, state["message"])
+    existing_json = json.dumps(state["existing_fields"])
+    user_prompt = f"Fields captured so far (JSON): {existing_json}\n\nNew message: {state['message']}"
+    raw = await complete_json(prompts.EXTRACTION_SYSTEM_PROMPT, user_prompt)
 
     merged = dict(state["existing_fields"])
     for field in EXTRACTABLE_FIELDS:
