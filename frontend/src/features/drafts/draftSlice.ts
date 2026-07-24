@@ -1,11 +1,20 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import axios from "axios";
 import { apiClient } from "../../api/client";
 import type { DraftFieldsUpdate, DraftSession } from "./types";
+
+function extractErrorMessage(err: unknown, fallback: string): string {
+  if (axios.isAxiosError(err) && typeof err.response?.data?.detail === "string") {
+    return err.response.data.detail;
+  }
+  return fallback;
+}
 
 interface DraftState {
   current: DraftSession | null;
   loading: boolean;
   sending: boolean;
+  uploading: boolean;
   saving: boolean;
   error: string | null;
 }
@@ -14,6 +23,7 @@ const initialState: DraftState = {
   current: null,
   loading: false,
   sending: false,
+  uploading: false,
   saving: false,
   error: null,
 };
@@ -30,6 +40,23 @@ export const sendChatMessage = createAsyncThunk(
       content,
     });
     return response.data;
+  },
+);
+
+export const uploadDocument = createAsyncThunk(
+  "draft/uploadDocument",
+  async ({ draftId, file }: { draftId: string; file: File }, { rejectWithValue }) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    try {
+      const response = await apiClient.post<DraftSession>(
+        `/drafts/${draftId}/documents`,
+        formData,
+      );
+      return response.data;
+    } catch (err) {
+      return rejectWithValue(extractErrorMessage(err, "Failed to process document"));
+    }
   },
 );
 
@@ -78,6 +105,18 @@ const draftSlice = createSlice({
       })
       .addCase(updateDraftFields.fulfilled, (state, action: PayloadAction<DraftSession>) => {
         state.current = action.payload;
+      })
+      .addCase(uploadDocument.pending, (state) => {
+        state.uploading = true;
+        state.error = null;
+      })
+      .addCase(uploadDocument.fulfilled, (state, action: PayloadAction<DraftSession>) => {
+        state.uploading = false;
+        state.current = action.payload;
+      })
+      .addCase(uploadDocument.rejected, (state, action) => {
+        state.uploading = false;
+        state.error = (action.payload as string) ?? "Failed to process document";
       })
       .addCase(saveDraft.pending, (state) => {
         state.saving = true;

@@ -173,3 +173,33 @@ async def test_save_creates_complaint_and_deletes_draft(client: AsyncClient) -> 
 async def test_get_nonexistent_draft_returns_404(client: AsyncClient) -> None:
     response = await client.get("/drafts/00000000-0000-0000-0000-000000000000")
     assert response.status_code == 404
+
+
+async def test_upload_document_extracts_fields(client: AsyncClient) -> None:
+    draft_id = await _create_draft(client)
+    file_content = b"Apollo Pharmacy reported discolored capsules in the batch."
+
+    response = await client.post(
+        f"/drafts/{draft_id}/documents",
+        files={"file": ("complaint.txt", file_content, "text/plain")},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["product_name"] == "Amoxicillin Capsules 500mg"
+    assert body["severity"] == "major"
+    history = body["chat_history"]
+    assert history[0]["role"] == "user"
+    assert "📎 Uploaded document: complaint.txt" == history[0]["content"]
+
+
+async def test_upload_unsupported_document_type_returns_422(client: AsyncClient) -> None:
+    draft_id = await _create_draft(client)
+
+    response = await client.post(
+        f"/drafts/{draft_id}/documents",
+        files={"file": ("complaint.docx", b"whatever", "application/msword")},
+    )
+
+    assert response.status_code == 422
+    assert "Unsupported file type" in response.json()["detail"]

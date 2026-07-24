@@ -6,6 +6,7 @@ from app.ai.log_complaint_graph import EXTRACTABLE_FIELDS, run_log_complaint_gra
 from app.complaints.models import Complaint, ComplaintSeverity
 from app.complaints.repository import ComplaintRepository
 from app.core.exceptions import ExternalServiceError, NotFoundError, ValidationFailedError
+from app.drafts.document_extraction import extract_text_from_upload
 from app.drafts.models import DraftSession
 from app.drafts.repository import DraftRepository
 
@@ -71,17 +72,42 @@ class DraftService:
 
     async def send_message(self, draft_id: uuid.UUID, content: str) -> DraftSession:
         draft = await self.get_draft(draft_id)
-        now = datetime.now(UTC).isoformat()
+        return await self._extract_and_apply(draft, source_text=content, chat_user_label=content)
 
+    async def process_document(
+        self, draft_id: uuid.UUID, filename: str, content: bytes, content_type: str | None
+    ) -> DraftSession:
+        """Document Extraction tool: same extraction/merge/risk pipeline as chat, just
+        fed from a parsed file instead of typed text. Errors from unsupported file types
+        or unreadable PDFs propagate as 422s (ValidationFailedError) — a bad upload is a
+        client error, not something to paper over with a friendly chat reply.
+        """
+        draft = await self.get_draft(draft_id)
+        extracted_text = extract_text_from_upload(filename, content, content_type)
+        return await self._extract_and_apply(
+            draft, source_text=extracted_text, chat_user_label=f"📎 Uploaded document: {filename}"
+        )
+
+    async def _extract_and_apply(
+        self, draft: DraftSession, source_text: str, chat_user_label: str
+    ) -> DraftSession:
+        """Shared core of the Log Complaint / Edit Complaint / Document Extraction
+        tools: run the LangGraph extraction+risk pipeline over `source_text`, merge
+        results into the draft, and log the turn. `chat_user_label` is what's shown as
+        the "user" side of the conversation — the raw message for chat, or an upload
+        marker for documents (we don't dump the full extracted document text into the
+        visible chat history).
+        """
+        now = datetime.now(UTC).isoformat()
         existing_fields = {field: getattr(draft, field) for field in EXTRACTABLE_FIELDS}
 
         try:
-            result = await run_log_complaint_graph(content, existing_fields)
+            result = await run_log_complaint_graph(source_text, existing_fields)
         except ExternalServiceError as exc:
-            logger.warning("LangGraph/Groq call failed for draft %s: %s", draft_id, exc)
+            logger.warning("LangGraph/Groq call failed for draft %s: %s", draft.id, exc)
             draft.chat_history = [
                 *draft.chat_history,
-                {"role": "user", "content": content, "at": now},
+                {"role": "user", "content": chat_user_label, "at": now},
                 {
                     "role": "assistant",
                     "content": (
@@ -113,7 +139,7 @@ class DraftService:
         assistant_reply = _build_assistant_reply(changed_fields, risk)
         draft.chat_history = [
             *draft.chat_history,
-            {"role": "user", "content": content, "at": now},
+            {"role": "user", "content": chat_user_label, "at": now},
             {"role": "assistant", "content": assistant_reply, "at": now},
         ]
         return await self._drafts.save_changes(draft)

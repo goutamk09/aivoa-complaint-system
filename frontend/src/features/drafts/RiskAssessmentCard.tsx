@@ -10,8 +10,8 @@ export function RiskAssessmentCard() {
       <h3>AI Co-Pilot Risk Assessment</h3>
       {!hasAssessment ? (
         <p className="form-hint">
-          Not yet assessed — this fills in automatically once Phase 4 wires up the LangGraph
-          agent.
+          Not yet assessed — send a message or upload a complaint document to the left and
+          this fills in automatically.
         </p>
       ) : (
         <dl>

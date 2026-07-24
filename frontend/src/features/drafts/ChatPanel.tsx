@@ -1,28 +1,44 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
-import { sendChatMessage, startDraft } from "./draftSlice";
+import { sendChatMessage, startDraft, uploadDocument } from "./draftSlice";
 
 export function ChatPanel() {
   const dispatch = useAppDispatch();
   const draft = useAppSelector((state) => state.draft.current);
   const sending = useAppSelector((state) => state.draft.sending);
+  const uploading = useAppSelector((state) => state.draft.uploading);
   const error = useAppSelector((state) => state.draft.error);
   const [message, setMessage] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const ensureDraftId = async (): Promise<string | undefined> => {
+    if (draft?.id) return draft.id;
+    const result = await dispatch(startDraft());
+    if (!startDraft.fulfilled.match(result)) return undefined;
+    return result.payload.id;
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const content = message.trim();
     if (!content) return;
 
-    let draftId = draft?.id;
-    if (!draftId) {
-      const result = await dispatch(startDraft());
-      if (!startDraft.fulfilled.match(result)) return;
-      draftId = result.payload.id;
-    }
+    const draftId = await ensureDraftId();
+    if (!draftId) return;
 
     setMessage("");
     await dispatch(sendChatMessage({ draftId, content }));
+  };
+
+  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow re-selecting the same file later
+    if (!file) return;
+
+    const draftId = await ensureDraftId();
+    if (!draftId) return;
+
+    await dispatch(uploadDocument({ draftId, file }));
   };
 
   const history = draft?.chat_history ?? [];
@@ -31,8 +47,8 @@ export function ChatPanel() {
     <div className="chat-panel">
       <h2>AI Co-Pilot</h2>
       <p className="form-hint">
-        Describe the complaint in plain English. (Full extraction ships in Phase 4 — this
-        panel already logs the conversation end to end.)
+        Describe the complaint in plain English, or upload a complaint PDF/email — the AI
+        extracts the details and fills the form on the left.
       </p>
 
       <div className="chat-history">
@@ -60,6 +76,24 @@ export function ChatPanel() {
           {sending ? "Sending…" : "Send"}
         </button>
       </form>
+
+      <div className="file-upload-row">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".pdf,.eml,.txt,application/pdf,message/rfc822,text/plain"
+          onChange={handleFileChange}
+          hidden
+        />
+        <button
+          type="button"
+          className="file-upload-button"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={uploading}
+        >
+          {uploading ? "Processing document…" : "📎 Upload complaint PDF/email"}
+        </button>
+      </div>
     </div>
   );
 }

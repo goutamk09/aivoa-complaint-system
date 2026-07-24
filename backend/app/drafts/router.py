@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.complaints.repository import ComplaintRepository
@@ -48,6 +48,19 @@ async def send_message(
     service: DraftService = Depends(get_draft_service),
 ) -> DraftSessionRead:
     draft = await service.send_message(draft_id, payload.content)
+    return DraftSessionRead.model_validate(draft)
+
+
+@router.post("/{draft_id}/documents", response_model=DraftSessionRead)
+async def upload_document(
+    draft_id: uuid.UUID,
+    file: UploadFile = File(...),
+    service: DraftService = Depends(get_draft_service),
+) -> DraftSessionRead:
+    content = await file.read()
+    draft = await service.process_document(
+        draft_id, file.filename or "upload", content, file.content_type
+    )
     return DraftSessionRead.model_validate(draft)
 
 
