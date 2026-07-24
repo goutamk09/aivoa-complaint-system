@@ -25,7 +25,7 @@ This project is being built **phase by phase**, each one a working, demoable inc
 | 6 | Document extraction tool (PDF/email upload) | ✅ |
 | 7 | Modify extracted data tool + status workflow | ✅ |
 | 8 | Bonus AI features (Duplicate detection, Completeness checker) | ✅ |
-| 9 | Docker Compose (full stack in one command) | ⏳ |
+| 9 | Docker Compose (full stack in one command) | ✅ |
 | 10 | Tests, docs polish | ⏳ |
 
 ## Tech stack
@@ -36,7 +36,7 @@ This project is being built **phase by phase**, each one a working, demoable inc
   `gemma2-9b-it` has since been decommissioned by Groq; see
   [docs/phase-4-langgraph-log-complaint-tool.md](docs/phase-4-langgraph-log-complaint-tool.md))
 - **Database:** PostgreSQL
-- **Infra:** Docker Compose (added in Phase 9)
+- **Infra:** Docker Compose (`docker compose up --build`)
 
 ## Repo layout
 
