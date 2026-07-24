@@ -190,6 +190,14 @@ body {
   border-bottom: 1px solid var(--color-border);
 }
 
+.complaint-row {
+  cursor: pointer;
+}
+
+.complaint-row:hover td {
+  background: var(--color-bg);
+}
+
 .badge {
   display: inline-block;
   padding: 0.15rem 0.5rem;
@@ -349,4 +357,115 @@ body {
 
 .risk-card dd {
   margin: 0;
+}
+
+.complaint-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 640px;
+}
+
+.back-link {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  color: var(--color-primary);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+.detail-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.detail-header h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.detail-fields {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.4rem 1rem;
+  font-size: 0.9rem;
+}
+
+.detail-fields dt {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.detail-fields dd {
+  margin: 0;
+}
+
+.detail-risk-card {
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  padding: 1rem 0;
+}
+
+.detail-risk-card h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.detail-risk-card dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.3rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+.detail-risk-card dt {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.detail-risk-card dd {
+  margin: 0;
+}
+
+.status-workflow h3 {
+  margin: 0 0 0.6rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.status-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.status-step {
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.status-step:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.status-step-current {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: white;
 }

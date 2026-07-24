@@ -1,4 +1,5 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import axios from "axios";
 import { apiClient } from "../../api/client";
 import type { Complaint, ComplaintCreateInput } from "./types";
 
@@ -8,6 +9,9 @@ interface ComplaintsState {
   error: string | null;
   creating: boolean;
   createError: string | null;
+  selectedId: string | null;
+  updating: boolean;
+  updateError: string | null;
 }
 
 const initialState: ComplaintsState = {
@@ -16,7 +20,17 @@ const initialState: ComplaintsState = {
   error: null,
   creating: false,
   createError: null,
+  selectedId: null,
+  updating: false,
+  updateError: null,
 };
+
+function extractErrorMessage(err: unknown, fallback: string): string {
+  if (axios.isAxiosError(err) && typeof err.response?.data?.detail === "string") {
+    return err.response.data.detail;
+  }
+  return fallback;
+}
 
 export const fetchComplaints = createAsyncThunk("complaints/fetchAll", async () => {
   const response = await apiClient.get<Complaint[]>("/complaints");
@@ -33,16 +47,32 @@ export const createComplaint = createAsyncThunk(
 
 export const updateComplaint = createAsyncThunk(
   "complaints/update",
-  async ({ id, changes }: { id: string; changes: Partial<Complaint> }) => {
-    const response = await apiClient.patch<Complaint>(`/complaints/${id}`, changes);
-    return response.data;
+  async (
+    { id, changes }: { id: string; changes: Partial<Complaint> },
+    { rejectWithValue },
+  ) => {
+    try {
+      const response = await apiClient.patch<Complaint>(`/complaints/${id}`, changes);
+      return response.data;
+    } catch (err) {
+      return rejectWithValue(extractErrorMessage(err, "Failed to update complaint"));
+    }
   },
 );
 
 const complaintsSlice = createSlice({
   name: "complaints",
   initialState,
-  reducers: {},
+  reducers: {
+    selectComplaint(state, action: PayloadAction<string>) {
+      state.selectedId = action.payload;
+      state.updateError = null;
+    },
+    clearSelection(state) {
+      state.selectedId = null;
+      state.updateError = null;
+    },
+  },
   extraReducers: (builder) => {
     builder
       .addCase(fetchComplaints.pending, (state) => {
@@ -69,11 +99,21 @@ const complaintsSlice = createSlice({
         state.creating = false;
         state.createError = action.error.message ?? "Failed to create complaint";
       })
+      .addCase(updateComplaint.pending, (state) => {
+        state.updating = true;
+        state.updateError = null;
+      })
       .addCase(updateComplaint.fulfilled, (state, action: PayloadAction<Complaint>) => {
+        state.updating = false;
         const index = state.items.findIndex((c) => c.id === action.payload.id);
         if (index !== -1) state.items[index] = action.payload;
+      })
+      .addCase(updateComplaint.rejected, (state, action) => {
+        state.updating = false;
+        state.updateError = (action.payload as string) ?? "Failed to update complaint";
       });
   },
 });
 
+export const { selectComplaint, clearSelection } = complaintsSlice.actions;
 export default complaintsSlice.reducer;

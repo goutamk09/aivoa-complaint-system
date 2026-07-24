@@ -1,21 +1,7 @@
 import { useEffect } from "react";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
-import { fetchComplaints } from "./complaintsSlice";
-import type { ComplaintSeverity, ComplaintStatus } from "./types";
-
-const severityClass: Record<ComplaintSeverity, string> = {
-  critical: "badge badge-critical",
-  major: "badge badge-major",
-  minor: "badge badge-minor",
-};
-
-const statusLabel: Record<ComplaintStatus, string> = {
-  new: "New",
-  under_investigation: "Under Investigation",
-  root_cause_identified: "Root Cause Identified",
-  capa_assigned: "CAPA Assigned",
-  closed: "Closed",
-};
+import { fetchComplaints, selectComplaint } from "./complaintsSlice";
+import { severityClass, statusLabel } from "./labels";
 
 export function ComplaintList() {
   const dispatch = useAppDispatch();
@@ -51,7 +37,11 @@ export function ComplaintList() {
       </thead>
       <tbody>
         {items.map((c) => (
-          <tr key={c.id}>
+          <tr
+            key={c.id}
+            className="complaint-row"
+            onClick={() => dispatch(selectComplaint(c.id))}
+          >
             <td>{c.product_name}</td>
             <td>{c.batch_number}</td>
             <td>{c.customer_name}</td>

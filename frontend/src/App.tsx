@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useAppSelector } from "./app/hooks";
+import { ComplaintDetail } from "./features/complaints/ComplaintDetail";
 import { ComplaintList } from "./features/complaints/ComplaintList";
 import { DraftWorkspace } from "./features/drafts/DraftWorkspace";
 
@@ -6,6 +8,7 @@ type Tab = "new" | "list";
 
 function App() {
   const [tab, setTab] = useState<Tab>("new");
+  const selectedId = useAppSelector((state) => state.complaints.selectedId);
 
   return (
     <div className="app-shell">
@@ -34,8 +37,14 @@ function App() {
           <DraftWorkspace onSaved={() => setTab("list")} />
         ) : (
           <section className="panel panel-list panel-list-full">
-            <h2>Complaints</h2>
-            <ComplaintList />
+            {selectedId ? (
+              <ComplaintDetail />
+            ) : (
+              <>
+                <h2>Complaints</h2>
+                <ComplaintList />
+              </>
+            )}
           </section>
         )}
       </main>

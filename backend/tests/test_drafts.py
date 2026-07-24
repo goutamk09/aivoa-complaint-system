@@ -193,6 +193,23 @@ async def test_upload_document_extracts_fields(client: AsyncClient) -> None:
     assert "📎 Uploaded document: complaint.txt" == history[0]["content"]
 
 
+async def test_modify_extracted_data_via_chat_after_upload(client: AsyncClient) -> None:
+    """Demo video Step 4: after document extraction, a follow-up chat correction must
+    update only what it mentions and leave the rest of the extracted data intact."""
+    draft_id = await _create_draft(client)
+    await client.post(
+        f"/drafts/{draft_id}/documents",
+        files={"file": ("complaint.txt", b"discolored capsules reported", "text/plain")},
+    )
+
+    response = await client.patch(f"/drafts/{draft_id}", json={"batch_number": "BMX24602"})
+
+    body = response.json()
+    assert body["batch_number"] == "BMX24602"  # the correction
+    assert body["product_name"] == "Amoxicillin Capsules 500mg"  # preserved from upload
+    assert body["severity"] == "major"  # preserved from upload
+
+
 async def test_upload_unsupported_document_type_returns_422(client: AsyncClient) -> None:
     draft_id = await _create_draft(client)
 
