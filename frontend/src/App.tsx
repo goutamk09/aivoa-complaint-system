@@ -1,22 +1,43 @@
-import { ComplaintForm } from "./features/complaints/ComplaintForm";
+import { useState } from "react";
 import { ComplaintList } from "./features/complaints/ComplaintList";
+import { DraftWorkspace } from "./features/drafts/DraftWorkspace";
+
+type Tab = "new" | "list";
 
 function App() {
+  const [tab, setTab] = useState<Tab>("new");
+
   return (
     <div className="app-shell">
       <header className="app-header">
         <h1>AIVOA — Customer Complaint Management</h1>
+        <nav className="tab-nav">
+          <button
+            type="button"
+            className={tab === "new" ? "tab-active" : ""}
+            onClick={() => setTab("new")}
+          >
+            Log New Complaint
+          </button>
+          <button
+            type="button"
+            className={tab === "list" ? "tab-active" : ""}
+            onClick={() => setTab("list")}
+          >
+            All Complaints
+          </button>
+        </nav>
       </header>
 
       <main className="app-main">
-        <section className="panel panel-form">
-          <ComplaintForm />
-        </section>
-
-        <section className="panel panel-list">
-          <h2>Complaints</h2>
-          <ComplaintList />
-        </section>
+        {tab === "new" ? (
+          <DraftWorkspace onSaved={() => setTab("list")} />
+        ) : (
+          <section className="panel panel-list panel-list-full">
+            <h2>Complaints</h2>
+            <ComplaintList />
+          </section>
+        )}
       </main>
     </div>
   );

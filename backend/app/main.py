@@ -9,6 +9,7 @@ from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.health_router import router as health_router
 from app.core.logging import configure_logging
+from app.drafts.router import router as drafts_router
 
 settings = get_settings()
 configure_logging(settings.environment)
@@ -36,3 +37,4 @@ register_exception_handlers(app)
 
 app.include_router(health_router)
 app.include_router(complaints_router)
+app.include_router(drafts_router)

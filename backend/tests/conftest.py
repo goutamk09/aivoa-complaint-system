@@ -6,6 +6,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.complaints import models  # noqa: F401  (registers table with Base.metadata)
+from app.drafts import models as draft_models  # noqa: F401
 from app.main import app
 from app.shared.db.base import Base
 from app.shared.db.session import get_db_session

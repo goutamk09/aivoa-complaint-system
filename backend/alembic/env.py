@@ -13,6 +13,7 @@ from alembic import context
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.complaints import models  # noqa: F401  (import registers the table with Base.metadata)
+from app.drafts import models as draft_models  # noqa: F401
 from app.core.config import get_settings
 from app.shared.db.base import Base
 
