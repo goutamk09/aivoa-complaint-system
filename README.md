@@ -18,7 +18,7 @@ This project is being built **phase by phase**, each one a working, demoable inc
 |---|---|---|
 | 0 | Repo scaffold | ✅ |
 | 1 | Backend foundation — FastAPI + Postgres + Complaint CRUD | ✅ |
-| 2 | Frontend foundation — React + Redux, complaint list/create | ⏳ |
+| 2 | Frontend foundation — React + Redux, complaint list/create | ✅ |
 | 3 | Draft sessions + AI Co-Pilot chat panel UI | ⏳ |
 | 4 | LangGraph: Log Complaint tool (NL → form + risk assessment) | ⏳ |
 | 5 | LangGraph: Edit Complaint tool (NL partial updates) | ⏳ |
