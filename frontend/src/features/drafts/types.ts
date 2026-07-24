@@ -26,3 +26,19 @@ export interface DraftSession {
 export type DraftFieldsUpdate = Partial<
   Omit<DraftSession, "id" | "chat_history" | "created_at" | "updated_at">
 >;
+
+export interface CompletenessResult {
+  score: number;
+  missing_items: string[];
+  notes: string;
+}
+
+export interface DuplicateMatch {
+  complaint_id: string;
+  product_name: string;
+  batch_number: string;
+  customer_name: string;
+  status: string;
+  confidence: "high" | "medium";
+  reason: string;
+}

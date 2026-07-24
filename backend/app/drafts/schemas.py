@@ -33,6 +33,12 @@ class DraftFieldsUpdate(BaseModel):
     ai_reasoning: str | None = None
 
 
+class CompletenessResult(BaseModel):
+    score: int
+    missing_items: list[str]
+    notes: str
+
+
 class DraftSessionRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

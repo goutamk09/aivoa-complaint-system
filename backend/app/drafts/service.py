@@ -2,7 +2,9 @@ import logging
 import uuid
 from datetime import UTC, datetime
 
+from app.ai.completeness_checker import check_completeness
 from app.ai.log_complaint_graph import EXTRACTABLE_FIELDS, run_log_complaint_graph
+from app.complaints.duplicate_detection import DuplicateMatch, find_duplicates
 from app.complaints.models import Complaint, ComplaintSeverity
 from app.complaints.repository import ComplaintRepository
 from app.core.exceptions import ExternalServiceError, NotFoundError, ValidationFailedError
@@ -143,6 +145,23 @@ class DraftService:
             {"role": "assistant", "content": assistant_reply, "at": now},
         ]
         return await self._drafts.save_changes(draft)
+
+    async def check_completeness(self, draft_id: uuid.UUID) -> dict:
+        """Bonus feature: Completeness Checker. Judges whether the draft's *content* —
+        not just which fields are non-empty — is enough to start a real investigation.
+        LLM-based on purpose: this is a judgment call about description quality, not a
+        deterministic fact a database query could answer."""
+        draft = await self.get_draft(draft_id)
+        fields = {field: getattr(draft, field) for field in EXTRACTABLE_FIELDS}
+        return await check_completeness(fields)
+
+    async def check_duplicates(self, draft_id: uuid.UUID) -> list[DuplicateMatch]:
+        """Bonus feature: Duplicate Complaint Detection against already-saved
+        complaints. Deterministic, not LLM-based — see duplicate_detection.py for why."""
+        draft = await self.get_draft(draft_id)
+        return await find_duplicates(
+            self._complaints, draft.product_name, draft.batch_number, draft.customer_name
+        )
 
     async def save_as_complaint(self, draft_id: uuid.UUID) -> Complaint:
         draft = await self.get_draft(draft_id)

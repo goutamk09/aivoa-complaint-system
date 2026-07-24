@@ -3,10 +3,16 @@ import uuid
 from fastapi import APIRouter, Depends, File, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.complaints.duplicate_detection import DuplicateMatch
 from app.complaints.repository import ComplaintRepository
 from app.complaints.schemas import ComplaintRead
 from app.drafts.repository import DraftRepository
-from app.drafts.schemas import DraftFieldsUpdate, DraftSessionRead, SendMessageRequest
+from app.drafts.schemas import (
+    CompletenessResult,
+    DraftFieldsUpdate,
+    DraftSessionRead,
+    SendMessageRequest,
+)
 from app.drafts.service import DraftService
 from app.shared.db.session import get_db_session
 
@@ -62,6 +68,21 @@ async def upload_document(
         draft_id, file.filename or "upload", content, file.content_type
     )
     return DraftSessionRead.model_validate(draft)
+
+
+@router.get("/{draft_id}/completeness", response_model=CompletenessResult)
+async def check_completeness(
+    draft_id: uuid.UUID, service: DraftService = Depends(get_draft_service)
+) -> CompletenessResult:
+    result = await service.check_completeness(draft_id)
+    return CompletenessResult(**result)
+
+
+@router.get("/{draft_id}/duplicates", response_model=list[DuplicateMatch])
+async def check_duplicates(
+    draft_id: uuid.UUID, service: DraftService = Depends(get_draft_service)
+) -> list[DuplicateMatch]:
+    return await service.check_duplicates(draft_id)
 
 
 @router.post("/{draft_id}/save", response_model=ComplaintRead, status_code=201)

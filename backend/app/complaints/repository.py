@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.complaints.models import Complaint, ComplaintStatus
@@ -39,3 +39,20 @@ class ComplaintRepository:
         await self._session.commit()
         await self._session.refresh(complaint)
         return complaint
+
+    async def find_by_batch_number(self, batch_number: str) -> list[Complaint]:
+        stmt = select(Complaint).where(func.lower(Complaint.batch_number) == batch_number.lower())
+        result = await self._session.execute(stmt)
+        return list(result.scalars().all())
+
+    async def find_by_product_and_customer(
+        self, product_name: str, customer_name: str, exclude_batch_number: str | None
+    ) -> list[Complaint]:
+        stmt = select(Complaint).where(
+            func.lower(Complaint.product_name) == product_name.lower(),
+            func.lower(Complaint.customer_name) == customer_name.lower(),
+        )
+        if exclude_batch_number:
+            stmt = stmt.where(func.lower(Complaint.batch_number) != exclude_batch_number.lower())
+        result = await self._session.execute(stmt)
+        return list(result.scalars().all())

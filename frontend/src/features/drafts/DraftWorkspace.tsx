@@ -1,6 +1,7 @@
 import { DraftForm } from "./DraftForm";
 import { ChatPanel } from "./ChatPanel";
 import { RiskAssessmentCard } from "./RiskAssessmentCard";
+import { InsightsPanel } from "./InsightsPanel";
 
 interface DraftWorkspaceProps {
   onSaved: () => void;
@@ -16,6 +17,7 @@ export function DraftWorkspace({ onSaved }: DraftWorkspaceProps) {
       <section className="panel panel-copilot">
         <ChatPanel />
         <RiskAssessmentCard />
+        <InsightsPanel />
       </section>
     </>
   );

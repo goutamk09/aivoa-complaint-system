@@ -1,7 +1,7 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import axios from "axios";
 import { apiClient } from "../../api/client";
-import type { DraftFieldsUpdate, DraftSession } from "./types";
+import type { CompletenessResult, DraftFieldsUpdate, DraftSession, DuplicateMatch } from "./types";
 
 function extractErrorMessage(err: unknown, fallback: string): string {
   if (axios.isAxiosError(err) && typeof err.response?.data?.detail === "string") {
@@ -17,6 +17,9 @@ interface DraftState {
   uploading: boolean;
   saving: boolean;
   error: string | null;
+  completeness: CompletenessResult | null;
+  duplicates: DuplicateMatch[];
+  checkingInsights: boolean;
 }
 
 const initialState: DraftState = {
@@ -26,6 +29,9 @@ const initialState: DraftState = {
   uploading: false,
   saving: false,
   error: null,
+  completeness: null,
+  duplicates: [],
+  checkingInsights: false,
 };
 
 export const startDraft = createAsyncThunk("draft/start", async () => {
@@ -73,6 +79,17 @@ export const saveDraft = createAsyncThunk("draft/save", async (draftId: string) 
   return response.data;
 });
 
+export const checkInsights = createAsyncThunk(
+  "draft/checkInsights",
+  async (draftId: string) => {
+    const [completeness, duplicates] = await Promise.all([
+      apiClient.get<CompletenessResult>(`/drafts/${draftId}/completeness`),
+      apiClient.get<DuplicateMatch[]>(`/drafts/${draftId}/duplicates`),
+    ]);
+    return { completeness: completeness.data, duplicates: duplicates.data };
+  },
+);
+
 const draftSlice = createSlice({
   name: "draft",
   initialState,
@@ -80,6 +97,8 @@ const draftSlice = createSlice({
     resetDraft(state) {
       state.current = null;
       state.error = null;
+      state.completeness = null;
+      state.duplicates = [];
     },
   },
   extraReducers: (builder) => {
@@ -129,6 +148,17 @@ const draftSlice = createSlice({
       .addCase(saveDraft.rejected, (state, action) => {
         state.saving = false;
         state.error = action.error.message ?? "Failed to save complaint";
+      })
+      .addCase(checkInsights.pending, (state) => {
+        state.checkingInsights = true;
+      })
+      .addCase(checkInsights.fulfilled, (state, action) => {
+        state.checkingInsights = false;
+        state.completeness = action.payload.completeness;
+        state.duplicates = action.payload.duplicates;
+      })
+      .addCase(checkInsights.rejected, (state) => {
+        state.checkingInsights = false;
       });
   },
 });
